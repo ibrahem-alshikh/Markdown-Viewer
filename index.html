@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Markdown Viewer</title>
+
+<!-- مكتبات CDN -->
+<script src="https://cdn.jsdelivr.net/npm/marked@4.3.0/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+<!-- خطوط -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+
+<!-- ✅ رابط الثيم مع ID لمنع خطأ null -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/styles/github-dark.min.css" id="hljs-theme">
+
+<style>
+  :root {
+    --bg: #f5f7fb;
+    --panel: #ffffff;
+    --border: #e3e8ef;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --accent: #4f46e5;
+    --accent-hover: #4338ca;
+    --btn-bg: #ffffff;
+    --btn-hover: #eef2ff;
+    --shadow: 0 1px 2px rgba(0,0,0,0.05);
+    --code-bg: #f3f4f6;
+    --scrollbar: #c7ccd4;
+    --font-scale: 1;
+    --font-body: 'Cairo', 'Inter', system-ui, sans-serif;
+    --font-code: 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  [data-theme="dark"] {
+    --bg: #0f1115;
+    --panel: #161a22;
+    --border: #262b36;
+    --text: #e5e7eb;
+    --muted: #9ca3af;
+    --accent: #818cf8;
+    --accent-hover: #a5b4fc;
+    --btn-bg: #1b2030;
+    --btn-hover: #262d42;
+    --shadow: 0 1px 2px rgba(0,0,0,0.4);
+    --code-bg: #1a1f2b;
+    --scrollbar: #3a4150;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    transition: background .25s ease, color .25s ease;
+  }
+
+  body { display: flex; flex-direction: column; overflow: hidden; }
+
+  /* شريط الأدوات */
+  .toolbar {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center;
+    padding: 12px 14px; background: var(--panel); border-bottom: 1px solid var(--border);
+    box-shadow: var(--shadow); z-index: 10;
+  }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px;
+    border: 1px solid var(--border); background: var(--btn-bg); color: var(--text);
+    border-radius: 8px; font-family: var(--font-body); font-size: .9rem; font-weight: 500;
+    cursor: pointer; transition: all .15s ease; white-space: nowrap;
+  }
+  .btn:hover { background: var(--btn-hover); border-color: var(--accent); transform: translateY(-1px); }
+  .btn:disabled { opacity: .6; cursor: wait; transform: none; }
+  .btn.active { background: var(--accent); color: white; border-color: var(--accent); }
+  .btn .icon { font-size: 1rem; }
+
+  .btn-group { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .btn-group .btn { border: none; border-radius: 0; border-inline-end: 1px solid var(--border); }
+  .btn-group .btn:last-child { border-inline-end: none; }
+
+  .workspace { flex: 1; display: flex; overflow: hidden; position: relative; }
+
+  .pane {
+    flex: 1; overflow: auto; background: var(--panel); position: relative;
+    transition: background .25s ease; scrollbar-width: thin; scrollbar-color: var(--scrollbar) transparent;
+  }
+  .pane::-webkit-scrollbar { width: 10px; height: 10px; }
+  .pane::-webkit-scrollbar-track { background: transparent; }
+  .pane::-webkit-scrollbar-thumb { background: var(--scrollbar); border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
+  .pane::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+  .pane-label {
+    position: sticky; top: 0; padding: 6px 14px; background: var(--panel);
+    border-bottom: 1px solid var(--border); font-size: .8rem; font-weight: 600;
+    color: var(--muted); text-transform: uppercase; letter-spacing: .05em; z-index: 2;
+  }
+
+  #editor {
+    width: 100%; height: calc(100% - 34px); border: none; outline: none; resize: none;
+    padding: 16px 18px; background: transparent; color: var(--text);
+    font-family: var(--font-code); font-size: calc(1rem * var(--font-scale));
+    line-height: 1.7; tab-size: 2;
+  }
+
+  #preview { padding: 20px 28px; font-size: calc(1rem * var(--font-scale)); line-height: 1.75; color: var(--text); }
+  #preview h1, #preview h2, #preview h3, #preview h4 { margin-top: 1.4em; margin-bottom: .6em; font-weight: 700; line-height: 1.3; }
+  #preview h1 { font-size: 2em; border-bottom: 2px solid var(--border); padding-bottom: .3em; }
+  #preview h2 { font-size: 1.55em; border-bottom: 1px solid var(--border); padding-bottom: .25em; }
+  #preview a { color: var(--accent); text-decoration: none; border-bottom: 1px dashed var(--accent); }
+  #preview code { font-family: var(--font-code); background: var(--code-bg); padding: 2px 6px; border-radius: 4px; font-size: .9em; }
+  #preview pre { background: var(--code-bg); padding: 14px 16px; border-radius: 8px; overflow-x: auto; border: 1px solid var(--border); margin: 1em 0; }
+  #preview pre code { background: transparent; padding: 0; font-size: .92em; line-height: 1.6; }
+  #preview blockquote { border-inline-start: 4px solid var(--accent); padding: .4em 1em; margin: 1em 0; color: var(--muted); background: var(--code-bg); border-radius: 0 6px 6px 0; }
+  [dir="rtl"] #preview blockquote { border-radius: 6px 0 0 6px; }
+  #preview ul, #preview ol { padding-inline-start: 1.6em; margin: .8em 0; }
+  #preview table { border-collapse: collapse; width: 100%; margin: 1em 0; font-size: .95em; }
+  #preview th, #preview td { border: 1px solid var(--border); padding: 8px 12px; text-align: start; }
+  #preview th { background: var(--code-bg); font-weight: 600; }
+  #preview img { max-width: 100%; border-radius: 8px; margin: .5em 0; }
+  #preview hr { border: none; border-top: 1px solid var(--border); margin: 2em 0; }
+
+  .divider { width: 6px; background: var(--border); cursor: col-resize; position: relative; flex-shrink: 0; transition: background .2s; }
+  .divider:hover, .divider.dragging { background: var(--accent); }
+  .divider::after { content: ""; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 2px; height: 40px; background: var(--muted); border-radius: 2px; opacity: .4; }
+
+  [dir="ltr"] .workspace { flex-direction: row; }
+  [dir="ltr"] .pane-code { order: 1; }
+  [dir="ltr"] .pane-preview { order: 2; }
+  [dir="ltr"] .divider { order: 3; }
+  [dir="rtl"] .workspace { flex-direction: row; }
+  [dir="rtl"] .pane-code { order: 1; }
+  [dir="rtl"] .divider { order: 2; }
+  [dir="rtl"] .pane-preview { order: 3; }
+
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(100px);
+    background: var(--accent); color: white; padding: 10px 20px; border-radius: 8px;
+    font-weight: 600; box-shadow: 0 4px 12px rgba(0,0,0,.2); opacity: 0; transition: all .3s ease; z-index: 100;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Modal PDF */
+  .pdf-modal {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+    z-index: 1000; padding: 20px; animation: fadeIn .2s ease;
+  }
+  .pdf-modal.active { display: flex; flex-direction: column; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .pdf-modal-header {
+    display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap;
+    padding: 12px; background: var(--panel); border-radius: 10px 10px 0 0; border-bottom: 1px solid var(--border);
+  }
+  .pdf-modal-header h3 { margin: 0; font-size: 1.1rem; color: var(--text); }
+  .pdf-modal-body {
+    flex: 1; overflow: auto; background: white; padding: 30px; color: #1f2937;
+    font-family: var(--font-body);
+  }
+  .pdf-modal-body.dark-preview { background: #161a22; color: #e5e7eb; }
+  .pdf-modal-footer {
+    display: flex; gap: 10px; justify-content: center; padding: 12px;
+    background: var(--panel); border-radius: 0 0 10px 10px; border-top: 1px solid var(--border);
+  }
+
+  @media (max-width: 720px) {
+    .workspace { flex-direction: column; }
+    .divider { width: 100%; height: 6px; cursor: row-resize; }
+    .btn { padding: 6px 10px; font-size: .82rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <button class="btn" id="btnOpen" title="فتح ملف"><span class="icon">📂</span><span>Open</span></button>
+  <input type="file" id="fileInput" accept=".md,.markdown,.txt" hidden>
+  <button class="btn" id="btnCopy" title="نسخ"><span class="icon">📋</span><span>Copy</span></button>
+  <button class="btn" id="btnPdf" title="تصدير PDF"><span class="icon">📄</span><span>Export PDF</span></button>
+  <button class="btn" id="btnReset" title="إعادة تعيين"><span class="icon">🔄</span><span>Reset</span></button>
+  <button class="btn active" id="btnSync" title="مزامنة السكرول"><span class="icon">🔗</span><span>Sync scroll</span></button>
+  <div class="btn-group" title="حجم الخط">
+    <button class="btn" id="btnFontUp">A+</button>
+    <button class="btn" id="btnFontDown">A−</button>
+  </div>
+  <div class="btn-group" title="اتجاه النص">
+    <button class="btn active" id="btnRtl">RTL</button>
+    <button class="btn" id="btnLtr">LTR</button>
+  </div>
+  <button class="btn" id="btnTheme" title="الوضع الليلي/النهاري"><span class="icon">🌙</span><span>Dark</span></button>
+</div>
+
+<div class="workspace">
+  <div class="pane pane-code" id="codePane">
+    <div class="pane-label">Markdown</div>
+    <textarea id="editor" spellcheck="false" placeholder="# اكتب Markdown هنا..."></textarea>
+  </div>
+  <div class="divider" id="divider"></div>
+  <div class="pane pane-preview" id="previewPane">
+    <div class="pane-label">Preview</div>
+    <div id="preview"></div>
+  </div>
+</div>
+
+<!-- Modal PDF -->
+<div class="pdf-modal" id="pdfModal">
+  <div class="pdf-modal-header">
+    <h3>📄 معاينة التصدير</h3>
+    <button class="btn active" id="pdfLight">☀️ فاتح</button>
+    <button class="btn" id="pdfDark">🌙 مظلم</button>
+  </div>
+  <div class="pdf-modal-body" id="pdfPreview"></div>
+  <div class="pdf-modal-footer">
+    <button class="btn" id="pdfDownload">💾 تحميل PDF</button>
+    <button class="btn" id="pdfPrint">🖨️ طباعة</button>
+    <button class="btn" id="pdfClose">✖ إغلاق</button>
+  </div>
+</div>
+
+<div class="toast" id="toast">تم النسخ ✓</div>
+
+<script>
+const editor = document.getElementById('editor');
+const preview = document.getElementById('preview');
+const codePane = document.getElementById('codePane');
+const previewPane = document.getElementById('previewPane');
+const divider = document.getElementById('divider');
+const toast = document.getElementById('toast');
+const pdfModal = document.getElementById('pdfModal');
+const pdfPreview = document.getElementById('pdfPreview');
+
+marked.setOptions({
+  gfm: true, breaks: true,
+  highlight: function(code, lang) {
+    if (lang && hljs.getLanguage(lang)) { try { return hljs.highlight(code, { language: lang }).value; } catch(e) {} }
+    try { return hljs.highlightAuto(code).value; } catch(e) {}
+    return code;
+  }
+});
+
+const defaultMd = `# مرحباً بك في عارض Markdown 🚀\n\nهذا **محرر بسيط** وجميل.\n\n## مثال على كود\n\`\`\`javascript\nconsole.log("Hello World");\n\`\`\`\n\n## جدول\n| الميزة | الحالة |\n|--------|--------|\n| PDF | ✅ يعمل |\n`;
+editor.value = defaultMd;
+
+function render() { preview.innerHTML = marked.parse(editor.value || ''); }
+editor.addEventListener('input', render);
+render();
+
+document.getElementById('btnOpen').addEventListener('click', () => document.getElementById('fileInput').click());
+document.getElementById('fileInput').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => { editor.value = ev.target.result; render(); showToast('تم فتح الملف ✓'); };
+  reader.readAsText(file, 'UTF-8');
+});
+
+document.getElementById('btnCopy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(editor.value); showToast('تم النسخ ✓'); } 
+  catch(e) { editor.select(); document.execCommand('copy'); showToast('تم النسخ ✓'); }
+});
+
+document.getElementById('btnReset').addEventListener('click', () => {
+  if (confirm('هل تريد إعادة تعيين المحتوى؟')) { editor.value = defaultMd; render(); showToast('تمت إعادة التعيين ✓'); }
+});
+
+// --- Sync Scroll ---
+let syncEnabled = true, scrollingFrom = null;
+document.getElementById('btnSync').addEventListener('click', (e) => {
+  syncEnabled = !syncEnabled; e.currentTarget.classList.toggle('active', syncEnabled);
+});
+function syncScroll(source, target) {
+  if (!syncEnabled || (scrollingFrom && scrollingFrom !== source)) return;
+  scrollingFrom = source;
+  const ratio = source.scrollTop / (source.scrollHeight - source.clientHeight || 1);
+  target.scrollTop = ratio * (target.scrollHeight - target.clientHeight);
+  requestAnimationFrame(() => { scrollingFrom = null; });
+}
+editor.addEventListener('scroll', () => syncScroll(editor, previewPane));
+previewPane.addEventListener('scroll', () => syncScroll(previewPane, editor));
+
+// --- Font Size ---
+let fontScale = 1;
+document.getElementById('btnFontUp').addEventListener('click', () => { fontScale = Math.min(2.0, +(fontScale + 0.1).toFixed(2)); applyFontScale(); });
+document.getElementById('btnFontDown').addEventListener('click', () => { fontScale = Math.max(0.6, +(fontScale - 0.1).toFixed(2)); applyFontScale(); });
+function applyFontScale() { document.documentElement.style.setProperty('--font-scale', fontScale); showToast(`حجم الخط: ${Math.round(fontScale * 100)}%`); }
+
+// --- RTL / LTR ---
+document.getElementById('btnRtl').addEventListener('click', () => setDir('rtl'));
+document.getElementById('btnLtr').addEventListener('click', () => setDir('ltr'));
+function setDir(dir) {
+  document.documentElement.dir = dir;
+  document.getElementById('btnRtl').classList.toggle('active', dir === 'rtl');
+  document.getElementById('btnLtr').classList.toggle('active', dir === 'ltr');
+}
+
+// --- Theme ---
+const btnTheme = document.getElementById('btnTheme');
+btnTheme.addEventListener('click', () => {
+  const current = document.documentElement.getAttribute('data-theme');
+  const next = current === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  btnTheme.querySelector('.icon').textContent = next === 'dark' ? '☀️' : '🌙';
+  btnTheme.querySelector('span:last-child').textContent = next === 'dark' ? 'Light' : 'Dark';
+  const hljsLink = document.getElementById('hljs-theme');
+  if (hljsLink) {
+    hljsLink.href = next === 'dark' 
+      ? 'https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/styles/github-dark.min.css' 
+      : 'https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/styles/github.min.css';
+  }
+  render();
+});
+
+// --- Divider Drag ---
+let isDragging = false;
+divider.addEventListener('mousedown', (e) => { isDragging = true; divider.classList.add('dragging'); document.body.style.userSelect = 'none'; e.preventDefault(); });
+window.addEventListener('mousemove', (e) => {
+  if (!isDragging) return;
+  const rect = document.querySelector('.workspace').getBoundingClientRect();
+  let x = e.clientX - rect.left;
+  if (document.documentElement.dir === 'rtl') x = rect.width - x;
+  const percent = Math.max(20, Math.min(80, (x / rect.width) * 100));
+  codePane.style.flex = `0 0 ${percent}%`;
+  previewPane.style.flex = `0 0 ${100 - percent - 1}%`;
+});
+window.addEventListener('mouseup', () => { isDragging = false; divider.classList.remove('dragging'); document.body.style.userSelect = ''; });
+
+// --- Toast ---
+let toastTimer;
+function showToast(msg) { toast.textContent = msg; toast.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove('show'), 1800); }
+
+// ==========================================
+// ✅ إصلاح تصدير PDF (نهائي ومضمون)
+// ==========================================
+let pdfTheme = 'light';
+
+document.getElementById('btnPdf').addEventListener('click', () => {
+  pdfPreview.innerHTML = marked.parse(editor.value || '');
+  pdfPreview.style.direction = document.documentElement.dir;
+  applyPdfTheme('light');
+  pdfModal.classList.add('active');
+});
+
+function applyPdfTheme(theme) {
+  pdfTheme = theme;
+  if (theme === 'dark') {
+    pdfPreview.classList.add('dark-preview');
+    document.getElementById('pdfDark').classList.add('active');
+    document.getElementById('pdfLight').classList.remove('active');
+  } else {
+    pdfPreview.classList.remove('dark-preview');
+    document.getElementById('pdfLight').classList.add('active');
+    document.getElementById('pdfDark').classList.remove('active');
+  }
+}
+document.getElementById('pdfLight').addEventListener('click', () => applyPdfTheme('light'));
+document.getElementById('pdfDark').addEventListener('click', () => applyPdfTheme('dark'));
+document.getElementById('pdfClose').addEventListener('click', () => pdfModal.classList.remove('active'));
+
+document.getElementById('pdfDownload').addEventListener('click', async () => {
+  const downloadButton = document.getElementById('pdfDownload');
+  const originalButtonText = downloadButton.innerHTML;
+  let exportContainer = null;
+
+  if (typeof html2pdf !== 'function') {
+    showToast('تعذر تحميل مكتبة PDF. تحقق من اتصال الإنترنت ثم أعد المحاولة.');
+    console.error('html2pdf.js is not available.');
+    return;
+  }
+
+  if (!editor.value.trim()) {
+    showToast('لا يوجد محتوى لتصديره.');
+    return;
+  }
+
+  try {
+    downloadButton.disabled = true;
+    downloadButton.textContent = '⏳ جاري تجهيز الملف...';
+    showToast('جاري إنشاء PDF...');
+
+    const isDark = pdfTheme === 'dark';
+    const dir = document.documentElement.dir || 'rtl';
+
+    // انتظر الخطوط قبل قياس المحتوى.
+    if (document.fonts && document.fonts.ready) {
+      await Promise.race([
+        document.fonts.ready,
+        new Promise(resolve => setTimeout(resolve, 4000))
+      ]);
+    }
+
+    // أنشئ حاوية مرئية فعلياً في DOM. تكون خلف نافذة المعاينة
+    // (z-index أقل منها) حتى لا تظهر للمستخدم، لكن html2canvas يستطيع رسمها.
+    // لا تستخدم opacity منخفضة أو z-index سالب؛ قد ينتج عنها PDF أبيض.
+    exportContainer = document.createElement('section');
+    exportContainer.id = 'pdf-export-container';
+    exportContainer.dir = dir;
+    exportContainer.style.cssText = `
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 900;
+      display: block;
+      width: 794px;
+      min-height: 1123px;
+      box-sizing: border-box;
+      padding: 42px;
+      margin: 0;
+      opacity: 1;
+      visibility: visible;
+      pointer-events: none;
+      background: ${isDark ? '#161a22' : '#ffffff'};
+      color: ${isDark ? '#e5e7eb' : '#1f2937'};
+      direction: ${dir};
+      text-align: start;
+      font-family: Cairo, Inter, Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.75;
+      overflow: visible;
+      overflow-wrap: anywhere;
+    `;
+
+    const content = document.createElement('div');
+    content.innerHTML = pdfPreview.innerHTML;
+    content.style.cssText = `
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      padding: 0;
+      margin: 0;
+      overflow: visible;
+      background: transparent;
+      color: ${isDark ? '#e5e7eb' : '#1f2937'};
+      direction: ${dir};
+      font-family: Cairo, Inter, Arial, sans-serif;
+    `;
+
+    const exportStyle = document.createElement('style');
+    exportStyle.textContent = `
+      #pdf-export-container, #pdf-export-container * { box-sizing: border-box; }
+      #pdf-export-container h1, #pdf-export-container h2,
+      #pdf-export-container h3, #pdf-export-container h4 {
+        color: ${isDark ? '#f3f4f6' : '#111827'};
+        line-height: 1.35;
+        page-break-after: avoid;
+        break-after: avoid;
+      }
+      #pdf-export-container h1 { font-size: 26px; border-bottom: 2px solid ${isDark ? '#374151' : '#e5e7eb'}; padding-bottom: 8px; }
+      #pdf-export-container h2 { font-size: 21px; border-bottom: 1px solid ${isDark ? '#374151' : '#e5e7eb'}; padding-bottom: 6px; }
+      #pdf-export-container p { margin: 0 0 12px; }
+      #pdf-export-container a { color: ${isDark ? '#a5b4fc' : '#4338ca'}; overflow-wrap: anywhere; }
+      #pdf-export-container pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+        background: ${isDark ? '#202938' : '#f3f4f6'} !important;
+        color: ${isDark ? '#e5e7eb' : '#1f2937'};
+        border: 1px solid ${isDark ? '#374151' : '#e5e7eb'};
+        border-radius: 7px;
+        padding: 12px;
+        page-break-inside: auto;
+        break-inside: auto;
+      }
+      #pdf-export-container code {
+        font-family: 'JetBrains Mono', Consolas, monospace;
+        background: ${isDark ? '#202938' : '#f3f4f6'};
+        color: inherit;
+        overflow-wrap: anywhere;
+      }
+      #pdf-export-container pre code { background: transparent; }
+      #pdf-export-container table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 14px 0;
+        font-size: 12px;
+        page-break-inside: auto;
+        break-inside: auto;
+      }
+      #pdf-export-container tr { page-break-inside: avoid; break-inside: avoid; }
+      #pdf-export-container th, #pdf-export-container td {
+        border: 1px solid ${isDark ? '#4b5563' : '#d1d5db'};
+        padding: 7px 9px;
+        text-align: start;
+        vertical-align: top;
+      }
+      #pdf-export-container th { background: ${isDark ? '#273244' : '#f3f4f6'}; }
+      #pdf-export-container blockquote {
+        border-inline-start: 4px solid #6366f1;
+        margin: 12px 0;
+        padding: 8px 14px;
+        background: ${isDark ? '#202938' : '#f3f4f6'};
+      }
+      #pdf-export-container img { max-width: 100%; height: auto; }
+      #pdf-export-container ul, #pdf-export-container ol { padding-inline-start: 25px; }
+      #pdf-export-container hr { border: 0; border-top: 1px solid ${isDark ? '#374151' : '#d1d5db'}; }
+      @page { size: A4; margin: 10mm; }
+    `;
+
+    exportContainer.appendChild(exportStyle);
+    exportContainer.appendChild(content);
+    document.body.appendChild(exportContainer);
+
+    // انتظر الصور؛ الصورة التي تفشل لا تمنع تصدير بقية المستند.
+    const images = Array.from(exportContainer.querySelectorAll('img'));
+    await Promise.all(images.map(img => {
+      if (img.complete) return Promise.resolve();
+      return new Promise(resolve => {
+        const finish = () => {
+          img.removeEventListener('load', finish);
+          img.removeEventListener('error', finish);
+          resolve();
+        };
+        img.addEventListener('load', finish, { once: true });
+        img.addEventListener('error', finish, { once: true });
+        setTimeout(finish, 5000);
+      });
+    }));
+
+    // انتظر دورتين للرسم وحساب الارتفاع النهائي.
+    await new Promise(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve))
+    );
+
+    const contentHeight = Math.ceil(content.getBoundingClientRect().height);
+    if (!contentHeight || content.scrollHeight < 1) {
+      throw new Error('PDF source content has zero height.');
+    }
+
+    const options = {
+      margin: [10, 10, 10, 10],
+      filename: 'markdown-export.pdf',
+      image: { type: 'jpeg', quality: 0.96 },
+      html2canvas: {
+        scale: 1.5,
+        useCORS: true,
+        allowTaint: false,
+        backgroundColor: isDark ? '#161a22' : '#ffffff',
+        logging: false,
+        scrollX: 0,
+        scrollY: 0,
+        windowWidth: 794,
+        windowHeight: Math.max(1123, contentHeight + 100),
+        onclone: clonedDocument => {
+          const clonedContainer = clonedDocument.getElementById('pdf-export-container');
+          if (clonedContainer) {
+            clonedContainer.style.setProperty('position', 'absolute', 'important');
+            clonedContainer.style.setProperty('top', '0', 'important');
+            clonedContainer.style.setProperty('left', '0', 'important');
+            clonedContainer.style.setProperty('z-index', '999999', 'important');
+            clonedContainer.style.setProperty('opacity', '1', 'important');
+            clonedContainer.style.setProperty('visibility', 'visible', 'important');
+            clonedContainer.style.setProperty('display', 'block', 'important');
+          }
+        }
+      },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait', compress: true },
+      pagebreak: { mode: ['css', 'legacy'], avoid: ['h1', 'h2', 'h3', 'tr', 'img'] }
+    };
+
+    await html2pdf().set(options).from(exportContainer).save();
+    showToast('تم تصدير PDF بنجاح ✓');
+  } catch (error) {
+    console.error('PDF export failed:', error);
+    showToast('فشل التصدير. افتح Console لمعرفة السبب.');
+  } finally {
+    if (exportContainer && exportContainer.isConnected) exportContainer.remove();
+    downloadButton.disabled = false;
+    downloadButton.innerHTML = originalButtonText;
+  }
+});
+
+document.getElementById('pdfPrint').addEventListener('click', async () => {
+  const printWindow = window.open('', '_blank');
+  if (!printWindow) { showToast('اسمح بالنوافذ المنبثقة لإكمال الطباعة.'); return; }
+  const isDark = pdfTheme === 'dark';
+  printWindow.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>طباعة</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <style>body{font-family:Cairo,Inter,sans-serif;padding:30px;direction:${document.documentElement.dir};background:${isDark?'#161a22':'white'};color:${isDark?'#e5e7eb':'#1f2937'};}code{font-family:'JetBrains Mono',monospace;background:${isDark?'#1f2937':'#f3f4f6'};padding:2px 6px;border-radius:4px;}pre{background:${isDark?'#1f2937':'#f3f4f6'};padding:12px;border-radius:6px;}pre code{background:transparent;padding:0;}blockquote{border-inline-start:4px solid #4f46e5;padding:.4em 1em;margin:1em 0;background:${isDark?'#1f2937':'#f3f4f6'};}table{border-collapse:collapse;width:100%;}th,td{border:1px solid ${isDark?'#374151':'#e3e8ef'};padding:8px 12px;}th{background:${isDark?'#1f2937':'#f3f4f6'};}@media print{body{padding:0;}}</style></head><body>${pdfPreview.innerHTML}</body></html>`);
+  printWindow.document.close();
+  printWindow.onload = () => setTimeout(() => printWindow.print(), 500);
+});
+
+// --- Shortcuts ---
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'o') { e.preventDefault(); document.getElementById('btnOpen').click(); }
+  if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); document.getElementById('btnPdf').click(); }
+  if (e.key === 'Escape' && pdfModal.classList.contains('active')) pdfModal.classList.remove('active');
+  if (e.key === 'Tab' && document.activeElement === editor) {
+    e.preventDefault();
+    const s = editor.selectionStart, en = editor.selectionEnd;
+    editor.value = editor.value.slice(0, s) + '  ' + editor.value.slice(en);
+    editor.selectionStart = editor.selectionEnd = s + 2;
+    render();
+  }
+});
+</script>
+</body>
+</html>
