@@ -13,7 +13,7 @@
 <!-- Fonts -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 
 <!-- Highlight.js theme link (with ID so it can be swapped) -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/styles/github-dark.min.css" id="hljs-theme">
@@ -33,7 +33,7 @@
     --code-bg: #f3f4f6;
     --scrollbar: #c7ccd4;
     --font-scale: 1;
-    --font-body: 'Inter', system-ui, sans-serif;
+    --font-body: 'Cairo', 'Inter', system-ui, sans-serif;
     --font-code: 'JetBrains Mono', ui-monospace, monospace;
   }
 
@@ -135,8 +135,8 @@
 
   [dir="ltr"] .workspace { flex-direction: row; }
   [dir="ltr"] .pane-code { order: 1; }
-  [dir="ltr"] .pane-preview { order: 2; }
-  [dir="ltr"] .divider { order: 3; }
+  [dir="ltr"] .divider { order: 2; }
+  [dir="ltr"] .pane-preview { order: 3; }
   [dir="rtl"] .workspace { flex-direction: row; }
   [dir="rtl"] .pane-code { order: 1; }
   [dir="rtl"] .divider { order: 2; }
@@ -383,13 +383,13 @@ function buildPrintHtml(isDark, dir, bodyHtml) {
   const soft = isDark ? '#202938' : '#f3f4f6';
   const line = isDark ? '#374151' : '#e5e7eb';
   return `<!DOCTYPE html><html dir="${dir}" lang="en"><head><meta charset="UTF-8"><title>markdown-export</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/styles/${hl}.min.css">
 <style>
   @page { size: A4; margin: 18mm 16mm; }
   * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   html { background: ${bg}; }
-  body { margin: 0; padding: 0 4mm; background: ${bg}; color: ${fg}; font-family: Inter, Arial, sans-serif; font-size: 14px; line-height: 1.8; overflow-wrap: anywhere; }
+  body { margin: 0; padding: 0 4mm; background: ${bg}; color: ${fg}; font-family: Cairo, Inter, Arial, sans-serif; font-size: 14px; line-height: 1.8; overflow-wrap: anywhere; }
   h1,h2,h3,h4,h5,h6 { color: ${isDark ? '#f3f4f6' : '#111827'}; line-height: 1.35; break-after: avoid; page-break-after: avoid; }
   h1 { font-size: 26px; border-bottom: 2px solid ${line}; padding-bottom: 8px; }
   h2 { font-size: 21px; border-bottom: 1px solid ${line}; padding-bottom: 6px; }
